@@ -49,7 +49,7 @@ class OrderCreateSerializer(serializers.Serializer):
     items = OrderItemInputSerializer(many=True, allow_empty=False)
 
     def validate_items(self, items):
-        product_ids = [items['product'].id for item in items]
+        product_ids = [item['product'].id for item in items]
         if len(product_ids) != len(set(product_ids)):
             raise serializers.ValidationError('Each Product can appear only once.')
         return items

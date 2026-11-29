@@ -83,3 +83,94 @@ class ProductTests(ShopTestBase):
         self.client.force_authenticate(self.admin)
         response = self.client.delete(f'/api/categories/{self.category.id}/')
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+
+
+class OrderTests(ShopTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.customer)
+
+    def place(self, items):
+        return self.client.post('/api/orders/', {'items': items}, format='json')
+
+    def place_simple_order(self, quantity=2):
+        self.place([{'product': self.hoops.id, 'quantity': quantity}])
+        return Order.objects.get()
+
+    def test_order_calculates_total_and_reduces_stock(self):
+        response = self.place([
+            {'product': self.hoops.id, 'quantity': 2},
+            {'product': self.studs.id, 'quantity': 1},
+        ])
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Decimal(response.data['total_amount']), Decimal('1300.00'))
+        self.hoops.refresh_from_db()
+        self.studs.refresh_from_db()
+        self.assertEqual(self.hoops.stock, 3)
+        self.assertEqual(self.studs.stock, 1)
+
+    def test_not_enough_stock_rolls_everything_back(self):
+        response = self.place([
+            {'product': self.hoops.id, 'quantity': 1},
+            {'product': self.studs.id, 'quantity': 99},
+        ])
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.hoops.refresh_from_db()
+        self.assertEqual(self.hoops.stock, 5)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_empty_order_is_rejected(self):
+        response = self.place([])
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_zero_quantity_is_rejected(self):
+        response = self.place([{'product': self.hoops.id, 'quantity': 0}])
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_price_is_frozen_at_purchase_time(self):
+        order = self.place_simple_order(quantity=1)
+        self.hoops.price = Decimal('900.00')
+        self.hoops.save()
+        self.assertEqual(order.items.get().price_at_purchase, Decimal('500.00'))
+
+    def test_user_cannot_see_another_users_order(self):
+        order = self.place_simple_order()
+        other = User.objects.create_user('ben', 'ben@example.com', PASSWORD)
+        self.client.force_authenticate(other)
+        response = self.client.get(f'/api/orders/{order.id}/')
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_cancelling_a_pending_order_restores_stock(self):
+        order = self.place_simple_order(quantity=2)
+        response = self.client.post(f'/api/orders/{order.id}/cancel/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.hoops.refresh_from_db()
+        order.refresh_from_db()
+        self.assertEqual(self.hoops.stock, 5)
+        self.assertEqual(order.status, 'cancelled')
+
+    def test_customer_cannot_cancel_a_confirmed_order(self):
+        order = self.place_simple_order()
+        order.status = 'confirmed'
+        order.save()
+        response = self.client.post(f'/api/orders/{order.id}/cancel/')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_only_admin_can_update_order_status(self):
+        order = self.place_simple_order()
+        url = f'/api/orders/{order.id}/status/'
+
+        response = self.client.patch(url, {'status': 'confirmed'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(self.admin)
+        response = self.client.patch(url, {'status': 'confirmed'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_invalid_status_jump_is_rejected(self):
+        order = self.place_simple_order()
+        self.client.force_authenticate(self.admin)
+        response = self.client.patch(
+            f'/api/orders/{order.id}/status/', {'status': 'shipped'}, format='json'
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
