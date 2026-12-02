@@ -9,7 +9,7 @@ A REST API for a small jewellery shop, built with Django REST Framework and MySQ
 - Product and category CRUD with search, filtering, sorting and pagination
 - Order placement that checks stock, calculates the total and reduces stock inside one database transaction
 - Order cancellation that restores stock, and an admin-controlled status workflow
-- 26 automated tests
+- 27 automated tests
 
 ## Tech stack
 
@@ -76,6 +76,15 @@ python manage.py runserver
 ```
 
 The API is now at `http://127.0.0.1:8000/api/`. The admin panel is at `/admin/`.
+
+## Quick tour
+
+1. Start the server and open `http://127.0.0.1:8000/` for a list of all endpoints.
+2. Load the demo catalogue: `python manage.py loaddata sample_data`
+3. Create an admin account with `python manage.py createsuperuser`, then log in at `/admin/` to add or edit products.
+4. Register at `/api/auth/register/` and log in at `/api/auth/login/`. Send the access token as `Authorization: Bearer <token>` to place orders at `/api/orders/`.
+
+Browsing `/api/products/` in a browser works without logging in. For POST, PATCH and DELETE requests, use curl or a tool like Thunder Client, because the browser can't send the token header.
 
 ## Running the tests
 
