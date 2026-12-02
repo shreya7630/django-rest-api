@@ -5,7 +5,7 @@ from .views import CategoryViewSet, OrderViewSet, ProductViewSet
 router = DefaultRouter()
 router.register('categories', CategoryViewSet, basename='category')
 router.register('products', ProductViewSet, basename='product')
-router.register('orders', OrderViewSet, basename='oder')
+router.register('orders', OrderViewSet, basename='order')
 
 urlpatterns = [
     path('', include(router.urls)),
