@@ -26,7 +26,7 @@ Python 3.12, Django 5.2 (LTS), Django REST Framework, SimpleJWT, MySQL 8.0
 ## Project structure
 
 ```
-django-rest-api/
+jewellery-shop-api/
 ├── accounts/          # registration, login, /me
 ├── config/            # settings and root URLs
 ├── shop/
@@ -48,7 +48,7 @@ django-rest-api/
 Requirements: Python 3.12+, MySQL 8.0+, Git.
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/YOUR-REPO.git
+git clone https://github.com/shreya7630/jewellery-shop-api.git
 cd YOUR-REPO
 python -m venv venv
 venv\Scripts\activate          # Mac/Linux: source venv/bin/activate
@@ -107,13 +107,14 @@ Django creates a temporary test database, so your real data is not touched.
 Product list query parameters: `search`, `category`, `min_price`, `max_price`, `in_stock=true`, `ordering` (for example `-price`), `page`.
 
 Order status rules:
-
-| From | Allowed next status |
-|---|---|
-| pending | confirmed, cancelled |
-| confirmed | shipped, cancelled |
-| shipped | none |
-| cancelled | none |
+____________________________________
+|    From   |  Allowed next status |
+|-----------|----------------------|
+|  pending  | confirmed, cancelled |
+| confirmed |  shipped, cancelled  |
+|  shipped  |         none         |
+| cancelled |         none         |
+------------------------------------
 
 Send the access token in the header: `Authorization: Bearer <access_token>`
 
@@ -169,13 +170,14 @@ Example response:
 - Order placement lives in `shop/services.py`, not in the view, so the business rules sit in one testable place.
 - Placing or cancelling an order runs in a database transaction, and product rows are locked with `select_for_update`, so two customers cannot buy the last item at the same time.
 - Customers can only query their own orders. Another user's order returns 404.
-- (Add one or two decisions of your own here.)
+- The ORM uses parameterised queries, which protects against SQL injection.
 
 ## Future improvements
 
 - Docker setup and deployment
-- Logout with refresh-token blacklisting
+- Logout with refresh token blacklisting
 - Rate limiting
 - Interactive API docs with Swagger/OpenAPI
 - Product images and email notifications for orders
 - GitHub Actions to run the tests on every push
+- Adding Email Verifications
