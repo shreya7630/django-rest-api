@@ -10,7 +10,7 @@ def api_home(request):
     """Entry point of the Jewellery Shop API. Lists the main endpoints."""
     return Response({
         'name': 'Jewellery Shop API',
-        'version': '1.0.0',
+        'version': '1.1.0',
         'endpoints': {
             'register': reverse('register', request=request),
             'login': reverse('login', request=request),
